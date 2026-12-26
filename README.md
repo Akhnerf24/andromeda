@@ -62,8 +62,8 @@ Aplikasi memiliki **4 menu utama** pada Bottom Navigation Bar:
 andromeda_v1/
 ├── assets/
 │   └── images/
-│       ├── castelube_logo.png
-│       └── castelube_invoice_logo.png
+│       ├── c_logo.png
+│       └── c_invoice_logo.png
 ├── lib/
 │   ├── main.dart
 │   ├── config/
@@ -98,7 +98,7 @@ andromeda_v1/
 │   │   ├── sheet_order_pdf.dart
 │   │   └── whatsapp_launcher.dart
 │   └── widgets/
-│       ├── castelube_logo.dart
+│       ├── c_logo.dart
 │       ├── image_viewer_dialog.dart
 │       ├── invoice_preview_dialog.dart
 │       ├── map_location_picker_dialog.dart
