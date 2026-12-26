@@ -26,7 +26,6 @@ Aplikasi memiliki **4 menu utama** pada Bottom Navigation Bar:
 
 ### 3. Sales Invoice
 - Dua pilihan pembuatan: **Buat Invoice Baru** atau **Ambil dari Sheet Order** (seluruh kolom tetap editable).
-- Template resmi **PT. HAKA TAMA KHARISMA** dengan logo khusus invoice (`castelube_invoice_logo.png`), identitas PT default yang tetap editable.
 - Dropdown **Satuan**: `Botol` (default), `Galon`, `Pail`, `Drum`.
 - **Tanggal Kirim** (default hari ini) dan **Tanggal Jatuh Tempo** opsional (jika kosong maka transaksi dianggap **Cash**).
 - Kolom **Keterangan** terisi otomatis (`Cash` atau `Tempo X hari`) berdasarkan selisih tanggal kirim dan jatuh tempo (tetap editable).
