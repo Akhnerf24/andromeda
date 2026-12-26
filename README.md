@@ -1,6 +1,6 @@
-# Andromeda V1 — CASTELUBE (ANDROFA)
+# Andromeda V1
 
-Aplikasi Flutter multi-platform (Android, iOS, Web, dan Desktop) untuk operasional distribusi pelumas **CASTELUBE** oleh **ANDROFA / PT. HAKA TAMA KHARISMA**, terintegrasi dengan **Supabase** (PostgreSQL + Storage) serta penyimpanan lokal untuk dokumen PDF dan video.
+Aplikasi Flutter multi-platform (Android, iOS, Web, dan Desktop) untuk operasional distribusi pelumas, terintegrasi dengan **Supabase** (PostgreSQL + Storage) serta penyimpanan lokal untuk dokumen PDF dan video.
 
 ---
 
