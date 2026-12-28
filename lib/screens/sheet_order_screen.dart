@@ -65,10 +65,12 @@ class SheetOrderScreen extends StatefulWidget {
     super.key,
     required this.products,
     this.repository,
+    this.onLockApp,
   });
 
   final List<Product> products;
   final SheetOrderRepository? repository;
+  final VoidCallback? onLockApp;
 
   @override
   State<SheetOrderScreen> createState() => _SheetOrderScreenState();
@@ -612,6 +614,12 @@ class _SheetOrderScreenState extends State<SheetOrderScreen>
           ],
         ),
         actions: [
+          if (widget.onLockApp != null)
+            IconButton(
+              tooltip: 'Kunci Aplikasi',
+              onPressed: widget.onLockApp,
+              icon: const Icon(Icons.lock_outline_rounded),
+            ),
           IconButton(
             tooltip: 'Muat Ulang Riwayat Order',
             onPressed: _isSaving ? null : () => _loadOrders(),

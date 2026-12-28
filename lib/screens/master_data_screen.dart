@@ -18,10 +18,12 @@ class MasterDataScreen extends StatefulWidget {
     super.key,
     this.repository,
     this.onProductsChanged,
+    this.onLockApp,
   });
 
   final ProductRepository? repository;
   final ValueChanged<List<Product>>? onProductsChanged;
+  final VoidCallback? onLockApp;
 
   @override
   State<MasterDataScreen> createState() => _MasterDataScreenState();
@@ -484,6 +486,12 @@ class _MasterDataScreenState extends State<MasterDataScreen> {
           ],
         ),
         actions: [
+          if (widget.onLockApp != null)
+            IconButton(
+              tooltip: 'Kunci Aplikasi',
+              onPressed: widget.onLockApp,
+              icon: const Icon(Icons.lock_outline_rounded),
+            ),
           IconButton(
             tooltip: 'Muat Ulang dari Supabase',
             onPressed: _isSaving ? null : () => _loadProducts(),

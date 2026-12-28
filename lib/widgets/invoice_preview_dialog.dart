@@ -227,6 +227,14 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
                                               fontStyle: FontStyle.italic,
                                             ),
                                           ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'No. Rekening : ${invoice.customerBankAccount.isEmpty ? '-' : invoice.customerBankAccount}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontStyle: FontStyle.italic,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -257,12 +265,6 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
                                           _phoneMetaRow(
                                             context,
                                             invoice.customerPhone,
-                                          ),
-                                          _metaRow(
-                                            'No. Rekening',
-                                            invoice.customerBankAccount.isEmpty
-                                                ? '-'
-                                                : invoice.customerBankAccount,
                                           ),
                                           const SizedBox(height: 12),
                                           _metaRow(

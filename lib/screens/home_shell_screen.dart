@@ -19,12 +19,14 @@ class HomeShellScreen extends StatefulWidget {
     this.orderRepository,
     this.invoiceRepository,
     this.mediaRepository,
+    this.onLockApp,
   });
 
   final ProductRepository? productRepository;
   final SheetOrderRepository? orderRepository;
   final InvoiceRepository? invoiceRepository;
   final MediaRepository? mediaRepository;
+  final VoidCallback? onLockApp;
 
   @override
   State<HomeShellScreen> createState() => _HomeShellScreenState();
@@ -42,6 +44,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         children: [
           MasterDataScreen(
             repository: widget.productRepository,
+            onLockApp: widget.onLockApp,
             onProductsChanged: (items) {
               if (!mounted) return;
               setState(() => _products = items);
@@ -50,14 +53,17 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           SheetOrderScreen(
             products: _products,
             repository: widget.orderRepository,
+            onLockApp: widget.onLockApp,
           ),
           InvoiceScreen(
             products: _products,
             invoiceRepository: widget.invoiceRepository,
             orderRepository: widget.orderRepository,
+            onLockApp: widget.onLockApp,
           ),
           MediaScreen(
             repository: widget.mediaRepository,
+            onLockApp: widget.onLockApp,
           ),
         ],
       ),

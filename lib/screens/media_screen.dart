@@ -14,9 +14,11 @@ class MediaScreen extends StatefulWidget {
   const MediaScreen({
     super.key,
     this.repository,
+    this.onLockApp,
   });
 
   final MediaRepository? repository;
+  final VoidCallback? onLockApp;
 
   @override
   State<MediaScreen> createState() => _MediaScreenState();
@@ -176,6 +178,12 @@ class _MediaScreenState extends State<MediaScreen> {
           ],
         ),
         actions: [
+          if (widget.onLockApp != null)
+            IconButton(
+              tooltip: 'Kunci Aplikasi',
+              onPressed: widget.onLockApp,
+              icon: const Icon(Icons.lock_outline_rounded),
+            ),
           IconButton(
             tooltip: 'Muat Ulang Daftar Video',
             onPressed: _isSaving ? null : _loadVideos,

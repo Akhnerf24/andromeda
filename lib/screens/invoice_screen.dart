@@ -61,11 +61,13 @@ class InvoiceScreen extends StatefulWidget {
     required this.products,
     this.invoiceRepository,
     this.orderRepository,
+    this.onLockApp,
   });
 
   final List<Product> products;
   final InvoiceRepository? invoiceRepository;
   final SheetOrderRepository? orderRepository;
+  final VoidCallback? onLockApp;
 
   @override
   State<InvoiceScreen> createState() => _InvoiceScreenState();
@@ -793,6 +795,12 @@ class _InvoiceScreenState extends State<InvoiceScreen>
           ],
         ),
         actions: [
+          if (widget.onLockApp != null)
+            IconButton(
+              tooltip: 'Kunci Aplikasi',
+              onPressed: widget.onLockApp,
+              icon: const Icon(Icons.lock_outline_rounded),
+            ),
           IconButton(
             tooltip: 'Muat Ulang Riwayat Invoice',
             onPressed: _isSaving ? null : () => _loadInvoices(),
@@ -1077,7 +1085,7 @@ class _InvoiceScreenState extends State<InvoiceScreen>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Kiri: PT, Alamat, Tanggal Kirim & Jatuh Tempo
+            // Kiri: PT, Alamat, Tanggal Kirim, Jatuh Tempo & No. Rekening
             Expanded(
               flex: 44,
               child: Container(
@@ -1132,6 +1140,19 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                       isMuted: _dueDate == null,
                       onTap: _pickDueDate,
                       onClear: _dueDate != null ? _clearDueDate : null,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _customerBankAccountController,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'No. Rekening',
+                        hintText: 'BCA 1234567890 a.n. Pemilik',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      ),
                     ),
                   ],
                 ),
@@ -1196,15 +1217,6 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                           ),
                           _waButton(_customerPhoneController.text),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _labeledField(
-                      'No. Rekening',
-                      TextFormField(
-                        controller: _customerBankAccountController,
-                        style: const TextStyle(fontSize: 12.5),
-                        decoration: _compactDeco('BCA 1234567890 a.n. Pemilik'),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1296,16 +1308,6 @@ class _InvoiceScreenState extends State<InvoiceScreen>
           ),
         ),
         const SizedBox(height: 8),
-        TextFormField(
-          controller: _customerBankAccountController,
-          decoration: const InputDecoration(
-            labelText: 'No. Rekening',
-            hintText: 'BCA 1234567890 a.n. Pemilik',
-            border: OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: 8),
         _datePickerRow(
           label: 'Tanggal Kirim :',
           value: formatTanggalIndonesia(_shipDate),
@@ -1320,6 +1322,16 @@ class _InvoiceScreenState extends State<InvoiceScreen>
           isMuted: _dueDate == null,
           onTap: _pickDueDate,
           onClear: _dueDate != null ? _clearDueDate : null,
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _customerBankAccountController,
+          decoration: const InputDecoration(
+            labelText: 'No. Rekening',
+            hintText: 'BCA 1234567890 a.n. Pemilik',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
         ),
         const SizedBox(height: 8),
         TextFormField(

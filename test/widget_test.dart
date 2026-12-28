@@ -179,6 +179,51 @@ void main() {
     expect(reverted.isOverdue, isTrue);
   });
 
+  testWidgets('PIN lock screen rejects wrong PIN, unlocks with 1914, and can re-lock', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MyApp(
+        repository: InMemoryProductRepository(),
+        orderRepository: InMemorySheetOrderRepository(),
+        invoiceRepository: InMemoryInvoiceRepository(),
+        mediaRepository: InMemoryMediaRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('andromeda'), findsOneWidget);
+    expect(find.text('Masukkan 4 digit PIN untuk masuk'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    // Wrong PIN -> shows error and stays locked.
+    for (final digit in ['1', '2', '3', '4']) {
+      await tester.tap(find.byKey(Key('pin_key_$digit')));
+      await tester.pump();
+    }
+    expect(find.text('PIN salah. Silakan coba lagi.'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    // Correct PIN (1914) -> unlocks app.
+    for (final digit in ['1', '9', '1', '4']) {
+      await tester.tap(find.byKey(Key('pin_key_$digit')));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byTooltip('Kunci Aplikasi'), findsOneWidget);
+
+    // Lock button returns to PIN screen.
+    await tester.tap(find.byTooltip('Kunci Aplikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan 4 digit PIN untuk masuk'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
   testWidgets('Displays 4 bottom nav items, compact Master Produk summary, and hides SKU', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -187,6 +232,7 @@ void main() {
 
     await tester.pumpWidget(
       MyApp(
+        requirePin: false,
         repository: InMemoryProductRepository(),
         orderRepository: InMemorySheetOrderRepository(),
         invoiceRepository: InMemoryInvoiceRepository(),
@@ -219,6 +265,7 @@ void main() {
     final repo = InMemoryProductRepository();
     await tester.pumpWidget(
       MyApp(
+        requirePin: false,
         repository: repo,
         orderRepository: InMemorySheetOrderRepository(),
         invoiceRepository: InMemoryInvoiceRepository(),
@@ -254,6 +301,7 @@ void main() {
     ];
     await tester.pumpWidget(
       MyApp(
+        requirePin: false,
         repository: InMemoryProductRepository(products),
         orderRepository: InMemorySheetOrderRepository(),
         invoiceRepository: InMemoryInvoiceRepository(),
@@ -305,6 +353,7 @@ void main() {
 
     await tester.pumpWidget(
       MyApp(
+        requirePin: false,
         repository: InMemoryProductRepository(),
         orderRepository: InMemorySheetOrderRepository([seededOrder]),
         invoiceRepository: InMemoryInvoiceRepository(),
@@ -346,7 +395,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pratinjau Invoice'), findsOneWidget);
-    expect(find.text('BCA 1234567890 a.n. H. Budi'), findsWidgets);
+    expect(
+      find.text('No. Rekening : BCA 1234567890 a.n. H. Budi'),
+      findsOneWidget,
+    );
     expect(find.text('BELUM LUNAS'), findsOneWidget);
     expect(find.textContaining('Jumlah >>>> 15 Item'), findsWidgets);
     await tester.tap(find.widgetWithText(FilledButton, 'Tutup'));
@@ -379,6 +431,7 @@ void main() {
 
     await tester.pumpWidget(
       MyApp(
+        requirePin: false,
         repository: InMemoryProductRepository(),
         orderRepository: InMemorySheetOrderRepository(),
         invoiceRepository: InMemoryInvoiceRepository(),

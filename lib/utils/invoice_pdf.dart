@@ -94,7 +94,7 @@ Future<Uint8List> buildInvoicePdfBytes(
           children: [
             pw.TableRow(
               children: [
-                // Kiri: PT, alamat, tanggal kirim & jatuh tempo
+                // Kiri: PT, alamat, tanggal kirim, jatuh tempo & no rekening
                 pw.Padding(
                   padding: const pw.EdgeInsets.fromLTRB(6, 5, 8, 6),
                   child: pw.Column(
@@ -130,10 +130,18 @@ Future<Uint8List> buildInvoicePdfBytes(
                           fontStyle: pw.FontStyle.italic,
                         ),
                       ),
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        'No. Rekening : ${invoice.customerBankAccount.isEmpty ? '-' : invoice.customerBankAccount}',
+                        style: pw.TextStyle(
+                          fontSize: 9.5,
+                          fontStyle: pw.FontStyle.italic,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                // Kanan: Sales Invoice No, Pelanggan, Alamat, HP, No. Rekening, Keterangan
+                // Kanan: Sales Invoice No, Pelanggan, Alamat, HP, Keterangan
                 pw.Padding(
                   padding: const pw.EdgeInsets.fromLTRB(8, 5, 8, 6),
                   child: pw.Column(
@@ -148,12 +156,6 @@ Future<Uint8List> buildInvoicePdfBytes(
                       _infoRow(
                         'HP',
                         invoice.customerPhone.isEmpty ? '-' : invoice.customerPhone,
-                      ),
-                      _infoRow(
-                        'No. Rekening',
-                        invoice.customerBankAccount.isEmpty
-                            ? '-'
-                            : invoice.customerBankAccount,
                       ),
                       pw.SizedBox(height: 12),
                       _infoRow(

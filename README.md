@@ -6,7 +6,7 @@ Aplikasi Flutter multi-platform (Android, iOS, Web, dan Desktop) untuk operasion
 
 ## Fitur Utama
 
-Aplikasi memiliki **4 menu utama** pada Bottom Navigation Bar:
+Aplikasi memiliki layar kunci **PIN (4 digit)** sebelum masuk ke **4 menu utama** pada Bottom Navigation Bar:
 
 ### 1. Master Produk
 - CRUD produk lengkap (`Produk Motor`, `Produk Mobil`, `Produk Industri`, jenis `Oli Mesin` / `Oli Gear`) dengan tampilan responsif (kartu mobile & tabel desktop).
