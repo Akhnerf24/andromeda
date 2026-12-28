@@ -137,6 +137,48 @@ void main() {
     );
   });
 
+  test('InvoiceStatus handles mapping, overdue derivation, and status updates', () async {
+    expect(InvoiceStatus.fromDbValue('paid'), InvoiceStatus.paid);
+    expect(InvoiceStatus.fromDbValue('partial'), InvoiceStatus.partial);
+    expect(InvoiceStatus.fromDbValue('cancelled'), InvoiceStatus.cancelled);
+    expect(InvoiceStatus.fromDbValue('unknown'), InvoiceStatus.unpaid);
+
+    final pastDue = DateTime.now().subtract(const Duration(days: 2));
+    final overdueInv = Invoice(
+      id: 'inv-status-1',
+      invoiceNumber: 'CL-AF-09.202612',
+      customerName: 'Toko Jaya',
+      shipDate: pastDue.subtract(const Duration(days: 7)),
+      dueDate: pastDue,
+      paymentStatus: InvoiceStatus.unpaid,
+      subtotalAmount: 500000,
+      grandTotal: 500000,
+      items: const [],
+    );
+    expect(overdueInv.isOverdue, isTrue);
+    expect(overdueInv.displayStatusLabel, 'Jatuh Tempo');
+    expect(overdueInv.buildSummaryText(), contains('Status        : Jatuh Tempo'));
+
+    final repo = InMemoryInvoiceRepository([overdueInv]);
+    final paidInv = await repo.updateInvoiceStatus('inv-status-1', InvoiceStatus.paid);
+    expect(paidInv.paymentStatus, InvoiceStatus.paid);
+    expect(paidInv.paidAt, isNotNull);
+    expect(paidInv.isOverdue, isFalse);
+    expect(paidInv.displayStatusLabel, 'Lunas');
+
+    final dbMap = paidInv.toDbMap();
+    expect(dbMap['payment_status'], 'paid');
+    expect(dbMap['paid_at'], isNotNull);
+    final roundTrip = Invoice.fromDbMap(dbMap);
+    expect(roundTrip.paymentStatus, InvoiceStatus.paid);
+    expect(roundTrip.paidAt, isNotNull);
+
+    final reverted = await repo.updateInvoiceStatus('inv-status-1', InvoiceStatus.partial);
+    expect(reverted.paymentStatus, InvoiceStatus.partial);
+    expect(reverted.paidAt, isNull);
+    expect(reverted.isOverdue, isTrue);
+  });
+
   testWidgets('Displays 4 bottom nav items, compact Master Produk summary, and hides SKU', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -285,6 +327,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('BERLIAN MOTOR'), findsWidgets);
+    expect(find.text('No. Rekening'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'BCA 1234567890 a.n. Pemilik'),
+      'BCA 1234567890 a.n. H. Budi',
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Jumlah >>>> 15 Item'), findsOneWidget);
     // Cash (jatuh tempo kosong) + subtotal 1.266.414 (>= 1 jt) -> diskon 1% = 12.664, grand total = 1.253.750.
     expect(find.text('-12.664'), findsOneWidget);
@@ -297,11 +346,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pratinjau Invoice'), findsOneWidget);
+    expect(find.text('BCA 1234567890 a.n. H. Budi'), findsWidgets);
+    expect(find.text('BELUM LUNAS'), findsOneWidget);
     expect(find.textContaining('Jumlah >>>> 15 Item'), findsWidgets);
     await tester.tap(find.widgetWithText(FilledButton, 'Tutup'));
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat (1)'), findsOneWidget);
+    await tester.tap(find.text('Riwayat (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belum Lunas (1)'), findsOneWidget);
+    expect(find.text('Lunas (0)'), findsOneWidget);
+    await tester.tap(find.text('Tandai Lunas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belum Lunas (0)'), findsOneWidget);
+    expect(find.text('Lunas (1)'), findsOneWidget);
   });
 
   testWidgets('Media tab displays local video library items', (tester) async {
@@ -363,6 +424,7 @@ void main() {
       customerName: 'BERLIAN MOTOR',
       customerAddress: 'Jl. Raya Condet No. 84',
       customerPhone: '0858-9221-1961',
+      customerBankAccount: 'BCA 1234567890 a.n. H. Budi',
       shipDate: DateTime(2026, 12, 7),
       dueDate: null,
       notes: 'Cash',
@@ -389,8 +451,27 @@ void main() {
         ),
       ],
     );
+    expect(inv.toDbMap()['customer_bank_account'], 'BCA 1234567890 a.n. H. Budi');
+    expect(
+      Invoice.fromDbMap(inv.toDbMap()).customerBankAccount,
+      'BCA 1234567890 a.n. H. Budi',
+    );
+    expect(
+      inv.buildSummaryText(),
+      contains('No. Rekening  : BCA 1234567890 a.n. H. Budi'),
+    );
     final invPdf = await buildInvoicePdfBytes(inv);
     expect(invPdf.length, greaterThan(500));
     expect(String.fromCharCodes(invPdf.take(4)), '%PDF');
+
+    final paidPdf = await buildInvoicePdfBytes(
+      inv.copyWith(
+        customerAddress: 'Jl. Raya Condet No. 84\nKec. Kramat Jati, Jakarta Timur\nDKI Jakarta 13530',
+        paymentStatus: InvoiceStatus.paid,
+        paidAt: DateTime(2026, 12, 8),
+      ),
+    );
+    expect(paidPdf.length, greaterThan(500));
+    expect(String.fromCharCodes(paidPdf.take(4)), '%PDF');
   });
 }

@@ -1,6 +1,6 @@
 {
-    "name": "andromeda_v1",
-    "short_name": "andromeda_v1",
+    "name": "andromeda",
+    "short_name": "andromeda",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

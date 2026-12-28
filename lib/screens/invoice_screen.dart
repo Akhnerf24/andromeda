@@ -90,6 +90,7 @@ class _InvoiceScreenState extends State<InvoiceScreen>
   final _customerNameController = TextEditingController();
   final _customerAddressController = TextEditingController();
   final _customerPhoneController = TextEditingController();
+  final _customerBankAccountController = TextEditingController();
   final _notesController = TextEditingController(text: 'Cash');
   final _cityController = TextEditingController(text: InvoiceDefaults.city);
   final _marketingNameController =
@@ -100,6 +101,8 @@ class _InvoiceScreenState extends State<InvoiceScreen>
 
   DateTime _shipDate = DateTime.now();
   DateTime? _dueDate;
+  InvoiceStatus _paymentStatus = InvoiceStatus.unpaid;
+  DateTime? _paidAt;
   String? _linkedSheetOrderId;
   String? _linkedSheetOrderNumber;
   String? _marketingSignature;
@@ -113,6 +116,7 @@ class _InvoiceScreenState extends State<InvoiceScreen>
   bool _isExportingPdf = false;
   String? _historyError;
   String _historyQuery = '';
+  String _statusFilter = 'all';
 
   @override
   void initState() {
@@ -134,6 +138,7 @@ class _InvoiceScreenState extends State<InvoiceScreen>
     _customerNameController.dispose();
     _customerAddressController.dispose();
     _customerPhoneController.dispose();
+    _customerBankAccountController.dispose();
     _notesController.dispose();
     _cityController.dispose();
     _marketingNameController.dispose();
@@ -155,17 +160,43 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       );
   int get _grandTotal => _subtotal - _discount.amount;
 
+  bool _matchesStatusFilter(Invoice inv, String filter) {
+    switch (filter) {
+      case 'unpaid':
+        return inv.paymentStatus == InvoiceStatus.unpaid && !inv.isOverdue;
+      case 'overdue':
+        return inv.isOverdue;
+      case 'partial':
+        return inv.paymentStatus == InvoiceStatus.partial && !inv.isOverdue;
+      case 'paid':
+        return inv.paymentStatus == InvoiceStatus.paid;
+      case 'cancelled':
+        return inv.paymentStatus == InvoiceStatus.cancelled;
+      default:
+        return true;
+    }
+  }
+
+  int _countForStatusFilter(String filter) {
+    if (filter == 'all') return _invoices.length;
+    return _invoices.where((inv) => _matchesStatusFilter(inv, filter)).length;
+  }
+
   List<Invoice> get _filteredInvoices {
     final q = _historyQuery.trim().toLowerCase();
-    if (q.isEmpty) return _invoices;
     return _invoices.where((inv) {
+      if (!_matchesStatusFilter(inv, _statusFilter)) return false;
+      if (q.isEmpty) return true;
       final hay = [
         inv.invoiceNumber,
         inv.sheetOrderNumber ?? '',
         inv.customerName,
         inv.customerAddress,
         inv.customerPhone,
+        inv.customerBankAccount,
         inv.notes,
+        inv.displayStatusLabel,
+        inv.paymentStatus.label,
         ...inv.items.map((e) => e.productName),
       ].join(' ').toLowerCase();
       return hay.contains(q);
@@ -238,8 +269,11 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       _customerNameController.clear();
       _customerAddressController.clear();
       _customerPhoneController.clear();
+      _customerBankAccountController.clear();
       _shipDate = today;
       _dueDate = null;
+      _paymentStatus = InvoiceStatus.unpaid;
+      _paidAt = null;
       _notesController.text = 'Cash';
       _cityController.text = InvoiceDefaults.city;
       _marketingNameController.text = InvoiceDefaults.marketingLabel;
@@ -282,8 +316,11 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       _customerNameController.text = order.workshopName;
       _customerAddressController.text = order.address;
       _customerPhoneController.text = order.phone;
+      _customerBankAccountController.clear();
       _shipDate = today;
       _dueDate = null;
+      _paymentStatus = InvoiceStatus.unpaid;
+      _paidAt = null;
       _notesController.text = Invoice.buildNotesFromDates(
         shipDate: today,
         dueDate: null,
@@ -355,8 +392,11 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       _customerNameController.text = invoice.customerName;
       _customerAddressController.text = invoice.customerAddress;
       _customerPhoneController.text = invoice.customerPhone;
+      _customerBankAccountController.text = invoice.customerBankAccount;
       _shipDate = invoice.shipDate;
       _dueDate = invoice.dueDate;
+      _paymentStatus = invoice.paymentStatus;
+      _paidAt = invoice.paidAt;
       _notesController.text = invoice.notes;
       _cityController.text = invoice.city;
       _marketingNameController.text = invoice.marketingName;
@@ -510,8 +550,13 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       customerName: _customerNameController.text.trim(),
       customerAddress: _customerAddressController.text.trim(),
       customerPhone: _customerPhoneController.text.trim(),
+      customerBankAccount: _customerBankAccountController.text.trim(),
       shipDate: _shipDate,
       dueDate: _dueDate,
+      paymentStatus: _paymentStatus,
+      paidAt: _paymentStatus == InvoiceStatus.paid
+          ? (_paidAt ?? DateTime.now())
+          : null,
       notes: _notesController.text.trim().isEmpty
           ? (_isCash ? 'Cash' : '')
           : _notesController.text.trim(),
@@ -603,6 +648,69 @@ class _InvoiceScreenState extends State<InvoiceScreen>
       setState(() => _isSaving = false);
       _showSnackBar(
         'Gagal menyimpan Invoice: ${_formatError(error)}',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _updateInvoiceStatus(
+    Invoice invoice,
+    InvoiceStatus newStatus,
+  ) async {
+    if (newStatus == invoice.paymentStatus) return;
+    if (newStatus == InvoiceStatus.cancelled) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Batalkan Invoice?'),
+          content: Text(
+            'Status Invoice ${invoice.invoiceNumber} untuk "${invoice.customerName}" akan diubah menjadi Dibatalkan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Tidak'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF616161),
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Batalkan Invoice'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final updated = await _repository.updateInvoiceStatus(
+        invoice.id,
+        newStatus,
+      );
+      if (!mounted) return;
+      setState(() {
+        _invoices = [
+          for (final inv in _invoices)
+            if (inv.id == updated.id) updated else inv,
+        ];
+        if (_editingInvoice?.id == updated.id) {
+          _editingInvoice = updated;
+          _paymentStatus = updated.paymentStatus;
+          _paidAt = updated.paidAt;
+        }
+        _isSaving = false;
+      });
+      _showSnackBar(
+        'Status ${updated.invoiceNumber} diubah menjadi ${updated.displayStatusLabel}.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      _showSnackBar(
+        'Gagal mengubah status Invoice: ${_formatError(error)}',
         isError: true,
       );
     }
@@ -810,6 +918,8 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                               : _buildMobileHeaderFields(),
                           const SizedBox(height: 10),
                           _buildDiscountBanner(),
+                          const SizedBox(height: 10),
+                          _buildPaymentStatusSelector(),
                           const SizedBox(height: 12),
                           isWide
                               ? _buildWideItemsTable()
@@ -1090,6 +1200,15 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                     ),
                     const SizedBox(height: 6),
                     _labeledField(
+                      'No. Rekening',
+                      TextFormField(
+                        controller: _customerBankAccountController,
+                        style: const TextStyle(fontSize: 12.5),
+                        decoration: _compactDeco('BCA 1234567890 a.n. Pemilik'),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _labeledField(
                       'Keterangan',
                       TextFormField(
                         controller: _notesController,
@@ -1174,6 +1293,16 @@ class _InvoiceScreenState extends State<InvoiceScreen>
             border: const OutlineInputBorder(),
             isDense: true,
             suffixIcon: _waButton(_customerPhoneController.text),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _customerBankAccountController,
+          decoration: const InputDecoration(
+            labelText: 'No. Rekening',
+            hintText: 'BCA 1234567890 a.n. Pemilik',
+            border: OutlineInputBorder(),
+            isDense: true,
           ),
         ),
         const SizedBox(height: 8),
@@ -1354,6 +1483,142 @@ class _InvoiceScreenState extends State<InvoiceScreen>
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Color _statusFgColor(InvoiceStatus status, {required bool isOverdue}) {
+    if (isOverdue) return const Color(0xFFC62828);
+    switch (status) {
+      case InvoiceStatus.paid:
+        return const Color(0xFF2E7D32);
+      case InvoiceStatus.partial:
+        return const Color(0xFF1565C0);
+      case InvoiceStatus.cancelled:
+        return const Color(0xFF616161);
+      case InvoiceStatus.unpaid:
+        return const Color(0xFFE65100);
+    }
+  }
+
+  Color _statusBgColor(InvoiceStatus status, {required bool isOverdue}) {
+    if (isOverdue) return const Color(0xFFFFEBEE);
+    switch (status) {
+      case InvoiceStatus.paid:
+        return const Color(0xFFE8F5E9);
+      case InvoiceStatus.partial:
+        return const Color(0xFFE3F2FD);
+      case InvoiceStatus.cancelled:
+        return const Color(0xFFEEEEEE);
+      case InvoiceStatus.unpaid:
+        return const Color(0xFFFFF8E1);
+    }
+  }
+
+  Widget _buildPaymentStatusSelector() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final isDraftOverdue = _dueDate != null &&
+        (_paymentStatus == InvoiceStatus.unpaid ||
+            _paymentStatus == InvoiceStatus.partial) &&
+        DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day).isBefore(today);
+    final fg = _statusFgColor(_paymentStatus, isOverdue: isDraftOverdue);
+    final bg = _statusBgColor(_paymentStatus, isOverdue: isDraftOverdue);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: fg.withOpacity(0.35)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.payments_outlined, size: 18, color: fg),
+              const SizedBox(width: 7),
+              Text(
+                'Status Invoice :',
+                style: TextStyle(
+                  fontSize: 12.2,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            width: 190,
+            child: DropdownButtonFormField<InvoiceStatus>(
+              value: _paymentStatus,
+              isExpanded: true,
+              isDense: true,
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              items: InvoiceStatus.values
+                  .map(
+                    (s) => DropdownMenuItem<InvoiceStatus>(
+                      value: s,
+                      child: Text(
+                        s.label,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) {
+                if (val == null) return;
+                setState(() {
+                  _paymentStatus = val;
+                  if (val == InvoiceStatus.paid) {
+                    _paidAt ??= DateTime.now();
+                  } else {
+                    _paidAt = null;
+                  }
+                });
+              },
+            ),
+          ),
+          if (isDraftOverdue)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFC62828),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: const Text(
+                'Otomatis: Jatuh Tempo',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            )
+          else if (_paymentStatus == InvoiceStatus.paid && _paidAt != null)
+            Text(
+              'Tgl Lunas: ${formatTanggalIndonesia(_paidAt!)}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
         ],
       ),
     );
@@ -1833,29 +2098,63 @@ class _InvoiceScreenState extends State<InvoiceScreen>
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          child: TextField(
-            controller: _historySearchController,
-            onChanged: (v) => setState(() => _historyQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Cari no. invoice, pelanggan, sheet order, atau barang...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _historyQuery.isNotEmpty
-                  ? IconButton(
-                      onPressed: () {
-                        _historySearchController.clear();
-                        setState(() => _historyQuery = '');
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    )
-                  : null,
-              filled: true,
-              fillColor: const Color(0xFFF3F4F6),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _historySearchController,
+                onChanged: (v) => setState(() => _historyQuery = v),
+                decoration: InputDecoration(
+                  hintText:
+                      'Cari no. invoice, pelanggan, status, sheet order, atau barang...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _historyQuery.isNotEmpty
+                      ? IconButton(
+                          onPressed: () {
+                            _historySearchController.clear();
+                            setState(() => _historyQuery = '');
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: const Color(0xFFF3F4F6),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                  isDense: true,
+                ),
               ),
-              isDense: true,
-            ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final entry in const [
+                      ('all', 'Semua'),
+                      ('unpaid', 'Belum Lunas'),
+                      ('overdue', 'Jatuh Tempo'),
+                      ('partial', 'Sebagian'),
+                      ('paid', 'Lunas'),
+                      ('cancelled', 'Dibatalkan'),
+                    ]) ...[
+                      ChoiceChip(
+                        label: Text(
+                          '${entry.$2} (${_countForStatusFilter(entry.$1)})',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        selected: _statusFilter == entry.$1,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) =>
+                            setState(() => _statusFilter = entry.$1),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -1926,6 +2225,11 @@ class _InvoiceScreenState extends State<InvoiceScreen>
   }
 
   Widget _buildHistoryCard(Invoice inv) {
+    final statusFg =
+        _statusFgColor(inv.paymentStatus, isOverdue: inv.isOverdue);
+    final statusBg =
+        _statusBgColor(inv.paymentStatus, isOverdue: inv.isOverdue);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
@@ -1993,6 +2297,27 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                               ),
                             ),
                           ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBg,
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: statusFg.withOpacity(0.45),
+                              ),
+                            ),
+                            child: Text(
+                              inv.displayStatusLabel,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: statusFg,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 5),
@@ -2032,6 +2357,16 @@ class _InvoiceScreenState extends State<InvoiceScreen>
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (inv.paymentStatus == InvoiceStatus.paid &&
+                    inv.paidAt != null)
+                  Text(
+                    'Lunas: ${inv.formattedPaidAt}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF2E7D32),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 if (inv.sheetOrderNumber != null &&
                     inv.sheetOrderNumber!.isNotEmpty)
                   Text(
@@ -2049,6 +2384,62 @@ class _InvoiceScreenState extends State<InvoiceScreen>
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (inv.paymentStatus != InvoiceStatus.paid &&
+                    inv.paymentStatus != InvoiceStatus.cancelled)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: const Color(0xFF2E7D32),
+                    ),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _updateInvoiceStatus(inv, InvoiceStatus.paid),
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 15),
+                    label: const Text('Tandai Lunas'),
+                  ),
+                PopupMenuButton<InvoiceStatus>(
+                  tooltip: 'Ubah Status Invoice',
+                  enabled: !_isSaving,
+                  onSelected: (status) => _updateInvoiceStatus(inv, status),
+                  itemBuilder: (context) => [
+                    for (final s in InvoiceStatus.values)
+                      PopupMenuItem<InvoiceStatus>(
+                        value: s,
+                        child: Row(
+                          children: [
+                            Icon(
+                              s == inv.paymentStatus
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_off_rounded,
+                              size: 16,
+                              color: _statusFgColor(s, isOverdue: false),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              s.label,
+                              style: TextStyle(
+                                fontWeight: s == inv.paymentStatus
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: AbsorbPointer(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: statusFg,
+                        side: BorderSide(color: statusFg.withOpacity(0.6)),
+                      ),
+                      onPressed: () {},
+                      icon: const Icon(Icons.flag_outlined, size: 15),
+                      label: const Text('Status'),
+                    ),
+                  ),
+                ),
                 if (normalizePhoneForWhatsApp(inv.customerPhone) != null)
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(

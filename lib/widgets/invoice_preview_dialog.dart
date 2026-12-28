@@ -148,18 +148,28 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.asset(
-                            'assets/images/castelube_invoice_logo.png',
-                            height: 44,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Text(
-                              'CASTELUBE High Performance Lubricant',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                fontStyle: FontStyle.italic,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Image.asset(
+                                  'assets/images/castelube_invoice_logo.png',
+                                  height: 44,
+                                  alignment: Alignment.centerLeft,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Text(
+                                    'CASTELUBE High Performance Lubricant',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 12),
+                              _statusBadge(invoice),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           // Header box
@@ -248,6 +258,12 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
                                             context,
                                             invoice.customerPhone,
                                           ),
+                                          _metaRow(
+                                            'No. Rekening',
+                                            invoice.customerBankAccount.isEmpty
+                                                ? '-'
+                                                : invoice.customerBankAccount,
+                                          ),
                                           const SizedBox(height: 12),
                                           _metaRow(
                                             'Keterangan',
@@ -321,60 +337,60 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
                                 bottom: BorderSide(color: Colors.black, width: 1.5),
                               ),
                             ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 42,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 7,
-                                    ),
-                                    decoration: const BoxDecoration(
-                                      border: Border(
-                                        top: BorderSide(color: Colors.black),
-                                        right: BorderSide(color: Colors.black),
-                                        bottom: BorderSide(color: Colors.black),
+                            child: IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    flex: 42,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 7,
                                       ),
-                                    ),
-                                    child: Text(
-                                      '*  Jumlah >>>> ${invoice.totalQuantity} Item',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 58,
-                                  child: Column(
-                                    children: [
-                                      _totalLine(
-                                        'Total :',
-                                        invoice.formattedSubtotal,
-                                      ),
-                                      if (invoice.hasDiscount)
-                                        _totalLine(
-                                          'Diskon (${invoice.formattedDiscountPercent}) :',
-                                          '-${invoice.formattedDiscountAmount}',
-                                          color: const Color(0xFF2E7D32),
+                                      decoration: const BoxDecoration(
+                                        border: Border(
+                                          right: BorderSide(color: Colors.black),
                                         ),
-                                      const Divider(
-                                        height: 1,
-                                        color: Colors.black,
                                       ),
-                                      _totalLine(
-                                        'Grand Total :',
-                                        invoice.formattedGrandTotal,
-                                        bold: true,
+                                      child: Text(
+                                        '*  Jumlah >>>> ${invoice.totalQuantity} Item',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          fontStyle: FontStyle.italic,
+                                        ),
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  Expanded(
+                                    flex: 58,
+                                    child: Column(
+                                      children: [
+                                        _totalLine(
+                                          'Total :',
+                                          invoice.formattedSubtotal,
+                                        ),
+                                        if (invoice.hasDiscount)
+                                          _totalLine(
+                                            'Diskon (${invoice.formattedDiscountPercent}) :',
+                                            '-${invoice.formattedDiscountAmount}',
+                                            color: const Color(0xFF2E7D32),
+                                          ),
+                                        const Divider(
+                                          height: 1,
+                                          color: Colors.black,
+                                        ),
+                                        _totalLine(
+                                          'Grand Total :',
+                                          invoice.formattedGrandTotal,
+                                          bold: true,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -465,6 +481,52 @@ class _InvoicePreviewDialogState extends State<_InvoicePreviewDialog> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusBadge(Invoice invoice) {
+    final Color fg;
+    final Color bg;
+    if (invoice.isOverdue) {
+      fg = const Color(0xFFC62828);
+      bg = const Color(0xFFFFEBEE);
+    } else {
+      switch (invoice.paymentStatus) {
+        case InvoiceStatus.paid:
+          fg = const Color(0xFF2E7D32);
+          bg = const Color(0xFFE8F5E9);
+          break;
+        case InvoiceStatus.partial:
+          fg = const Color(0xFF1565C0);
+          bg = const Color(0xFFE3F2FD);
+          break;
+        case InvoiceStatus.cancelled:
+          fg = const Color(0xFF616161);
+          bg = const Color(0xFFEEEEEE);
+          break;
+        case InvoiceStatus.unpaid:
+          fg = const Color(0xFFE65100);
+          bg = const Color(0xFFFFF8E1);
+          break;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: fg, width: 1.2),
+      ),
+      child: Text(
+        invoice.displayStatusLabel.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+          color: fg,
         ),
       ),
     );

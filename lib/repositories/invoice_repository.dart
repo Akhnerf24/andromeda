@@ -6,6 +6,11 @@ abstract class InvoiceRepository {
   Future<List<Invoice>> fetchInvoices();
   Future<Invoice> createInvoice(Invoice invoice);
   Future<Invoice> updateInvoice(Invoice invoice);
+  Future<Invoice> updateInvoiceStatus(
+    String id,
+    InvoiceStatus status, {
+    DateTime? paidAt,
+  });
   Future<void> deleteInvoice(String id);
 }
 
@@ -123,6 +128,42 @@ class SupabaseInvoiceRepository implements InvoiceRepository {
   }
 
   @override
+  Future<Invoice> updateInvoiceStatus(
+    String id,
+    InvoiceStatus status, {
+    DateTime? paidAt,
+  }) async {
+    final effectivePaidAt =
+        status == InvoiceStatus.paid ? (paidAt ?? DateTime.now()) : null;
+    final updated = await _client
+        .from(_invoicesTable)
+        .update({
+          'payment_status': status.dbValue,
+          'paid_at': effectivePaidAt?.toUtc().toIso8601String(),
+        })
+        .eq('id', id)
+        .select()
+        .single();
+
+    final itemRows = await _client
+        .from(_itemsTable)
+        .select()
+        .eq('invoice_id', id)
+        .order('line_no', ascending: true);
+
+    final items = itemRows
+        .map<InvoiceItem>(
+          (row) => InvoiceItem.fromDbMap(Map<String, dynamic>.from(row)),
+        )
+        .toList();
+
+    return Invoice.fromDbMap(
+      Map<String, dynamic>.from(updated),
+      items: items,
+    );
+  }
+
+  @override
   Future<void> deleteInvoice(String id) async {
     await _client.from(_invoicesTable).delete().eq('id', id);
   }
@@ -161,6 +202,27 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
     if (index != -1) {
       _items[index] = updated;
     }
+    return updated;
+  }
+
+  @override
+  Future<Invoice> updateInvoiceStatus(
+    String id,
+    InvoiceStatus status, {
+    DateTime? paidAt,
+  }) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      throw StateError('Invoice $id tidak ditemukan.');
+    }
+    final current = _items[index];
+    final updated = current.copyWith(
+      paymentStatus: status,
+      paidAt: status == InvoiceStatus.paid ? (paidAt ?? DateTime.now()) : null,
+      clearPaidAt: status != InvoiceStatus.paid,
+      updatedAt: DateTime.now(),
+    );
+    _items[index] = updated;
     return updated;
   }
 

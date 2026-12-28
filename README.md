@@ -1,4 +1,4 @@
-# Andromeda V1
+# andromeda
 
 Aplikasi Flutter multi-platform (Android, iOS, Web, dan Desktop) untuk operasional distribusi pelumas, terintegrasi dengan **Supabase** (PostgreSQL + Storage) serta penyimpanan lokal untuk dokumen PDF dan video.
 
@@ -26,6 +26,8 @@ Aplikasi memiliki **4 menu utama** pada Bottom Navigation Bar:
 
 ### 3. Sales Invoice
 - Dua pilihan pembuatan: **Buat Invoice Baru** atau **Ambil dari Sheet Order** (seluruh kolom tetap editable).
+- Informasi pelanggan dilengkapi field **No. Rekening** pemilik toko (tersimpan di Supabase, tampil di pratinjau, ringkasan, & PDF).
+- **Status Invoice**: `Belum Lunas` (default), `Sebagian`, `Lunas` (mencatat `paid_at`), `Dibatalkan`, serta status **`Jatuh Tempo`** otomatis jika melewati tanggal jatuh tempo — dilengkapi filter status & tombol cepat `Tandai Lunas` pada riwayat, serta badge di pratinjau & PDF.
 - Dropdown **Satuan**: `Botol` (default), `Galon`, `Pail`, `Drum`.
 - **Tanggal Kirim** (default hari ini) dan **Tanggal Jatuh Tempo** opsional (jika kosong maka transaksi dianggap **Cash**).
 - Kolom **Keterangan** terisi otomatis (`Cash` atau `Tempo X hari`) berdasarkan selisih tanggal kirim dan jatuh tempo (tetap editable).

@@ -39,55 +39,64 @@ Future<Uint8List> buildInvoicePdfBytes(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(26),
       build: (context) => [
-        // Logo Invoice CASTELUBE High Performance Lubricant
-        if (logoBytes != null)
-          pw.Image(
-            pw.MemoryImage(logoBytes),
-            height: 44,
-            fit: pw.BoxFit.contain,
-            alignment: pw.Alignment.centerLeft,
-          )
-        else
-          pw.Row(
-            children: [
-              pw.Text(
-                'CASTELUBE ',
-                style: pw.TextStyle(
-                  fontSize: 22,
-                  fontWeight: pw.FontWeight.bold,
-                  fontStyle: pw.FontStyle.italic,
-                ),
-              ),
-              pw.Text(
-                'High Performance Lubricant',
-                style: pw.TextStyle(
-                  fontSize: 13,
-                  fontWeight: pw.FontWeight.bold,
-                  fontStyle: pw.FontStyle.italic,
-                  color: PdfColors.red700,
-                ),
-              ),
-            ],
-          ),
-        pw.SizedBox(height: 6),
-        // Kotak header 2 kolom sesuai template lampiran
-        pw.Container(
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.black, width: 1.5),
-          ),
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              // Kiri: PT, alamat, tanggal kirim & jatuh tempo
-              pw.Expanded(
-                flex: 42,
-                child: pw.Container(
-                  padding: const pw.EdgeInsets.fromLTRB(6, 5, 8, 6),
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      right: pw.BorderSide(color: PdfColors.black, width: 0.9),
+        // Logo Invoice CASTELUBE High Performance Lubricant + Status badge
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.Expanded(
+              child: logoBytes != null
+                  ? pw.Image(
+                      pw.MemoryImage(logoBytes),
+                      height: 44,
+                      fit: pw.BoxFit.contain,
+                      alignment: pw.Alignment.centerLeft,
+                    )
+                  : pw.Row(
+                      children: [
+                        pw.Text(
+                          'CASTELUBE ',
+                          style: pw.TextStyle(
+                            fontSize: 22,
+                            fontWeight: pw.FontWeight.bold,
+                            fontStyle: pw.FontStyle.italic,
+                          ),
+                        ),
+                        pw.Text(
+                          'High Performance Lubricant',
+                          style: pw.TextStyle(
+                            fontSize: 13,
+                            fontWeight: pw.FontWeight.bold,
+                            fontStyle: pw.FontStyle.italic,
+                            color: PdfColors.red700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+            ),
+            pw.SizedBox(width: 10),
+            _pdfStatusBadge(invoice),
+          ],
+        ),
+        pw.SizedBox(height: 6),
+        // Kotak header 2 kolom menggunakan Table agar garis vertikal selalu menyatu penuh
+        pw.Table(
+          border: const pw.TableBorder(
+            left: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            right: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            top: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            verticalInside: pw.BorderSide(color: PdfColors.black, width: 0.9),
+          ),
+          columnWidths: const {
+            0: pw.FlexColumnWidth(42),
+            1: pw.FlexColumnWidth(58),
+          },
+          children: [
+            pw.TableRow(
+              children: [
+                // Kiri: PT, alamat, tanggal kirim & jatuh tempo
+                pw.Padding(
+                  padding: const pw.EdgeInsets.fromLTRB(6, 5, 8, 6),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
@@ -124,11 +133,8 @@ Future<Uint8List> buildInvoicePdfBytes(
                     ],
                   ),
                 ),
-              ),
-              // Kanan: Sales Invoice No, Pelanggan, Alamat, HP, Keterangan
-              pw.Expanded(
-                flex: 58,
-                child: pw.Padding(
+                // Kanan: Sales Invoice No, Pelanggan, Alamat, HP, No. Rekening, Keterangan
+                pw.Padding(
                   padding: const pw.EdgeInsets.fromLTRB(8, 5, 8, 6),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -143,6 +149,12 @@ Future<Uint8List> buildInvoicePdfBytes(
                         'HP',
                         invoice.customerPhone.isEmpty ? '-' : invoice.customerPhone,
                       ),
+                      _infoRow(
+                        'No. Rekening',
+                        invoice.customerBankAccount.isEmpty
+                            ? '-'
+                            : invoice.customerBankAccount,
+                      ),
                       pw.SizedBox(height: 12),
                       _infoRow(
                         'Keterangan',
@@ -151,9 +163,9 @@ Future<Uint8List> buildInvoicePdfBytes(
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
         pw.SizedBox(height: 3),
         // Tabel barang
@@ -194,29 +206,23 @@ Future<Uint8List> buildInvoicePdfBytes(
               _buildRow(i, i < invoice.items.length ? invoice.items[i] : null),
           ],
         ),
-        // Baris Jumlah >>>> X Item + Total/Diskon/Grand Total
-        pw.Container(
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(
-              left: pw.BorderSide(color: PdfColors.black, width: 1.5),
-              right: pw.BorderSide(color: PdfColors.black, width: 1.5),
-              bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
-            ),
+        // Baris Jumlah >>>> X Item + Total/Diskon/Grand Total menggunakan Table agar garis vertikal penuh
+        pw.Table(
+          border: const pw.TableBorder(
+            left: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            right: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+            verticalInside: pw.BorderSide(color: PdfColors.black, width: 0.8),
           ),
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Expanded(
-                flex: 42,
-                child: pw.Container(
+          columnWidths: const {
+            0: pw.FlexColumnWidth(42),
+            1: pw.FlexColumnWidth(58),
+          },
+          children: [
+            pw.TableRow(
+              children: [
+                pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      top: pw.BorderSide(color: PdfColors.black, width: 0.8),
-                      right: pw.BorderSide(color: PdfColors.black, width: 0.8),
-                      bottom: pw.BorderSide(color: PdfColors.black, width: 0.8),
-                    ),
-                  ),
                   child: pw.Text(
                     '*  Jumlah >>>> ${invoice.totalQuantity} Item',
                     style: pw.TextStyle(
@@ -226,10 +232,7 @@ Future<Uint8List> buildInvoicePdfBytes(
                     ),
                   ),
                 ),
-              ),
-              pw.Expanded(
-                flex: 58,
-                child: pw.Column(
+                pw.Column(
                   children: [
                     _totalRow('Total :', invoice.formattedSubtotal),
                     if (invoice.hasDiscount)
@@ -246,9 +249,9 @@ Future<Uint8List> buildInvoicePdfBytes(
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
         pw.SizedBox(height: 8),
         pw.Align(
@@ -291,6 +294,51 @@ Future<Uint8List> buildInvoicePdfBytes(
   );
 
   return doc.save();
+}
+
+pw.Widget _pdfStatusBadge(Invoice invoice) {
+  final PdfColor fg;
+  final PdfColor bg;
+  if (invoice.isOverdue) {
+    fg = PdfColor.fromHex('#C62828');
+    bg = PdfColor.fromHex('#FFEBEE');
+  } else {
+    switch (invoice.paymentStatus) {
+      case InvoiceStatus.paid:
+        fg = PdfColor.fromHex('#2E7D32');
+        bg = PdfColor.fromHex('#E8F5E9');
+        break;
+      case InvoiceStatus.partial:
+        fg = PdfColor.fromHex('#1565C0');
+        bg = PdfColor.fromHex('#E3F2FD');
+        break;
+      case InvoiceStatus.cancelled:
+        fg = PdfColor.fromHex('#616161');
+        bg = PdfColor.fromHex('#EEEEEE');
+        break;
+      case InvoiceStatus.unpaid:
+        fg = PdfColor.fromHex('#E65100');
+        bg = PdfColor.fromHex('#FFF8E1');
+        break;
+    }
+  }
+
+  return pw.Container(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+    decoration: pw.BoxDecoration(
+      color: bg,
+      borderRadius: pw.BorderRadius.circular(4),
+      border: pw.Border.all(color: fg, width: 1.1),
+    ),
+    child: pw.Text(
+      invoice.displayStatusLabel.toUpperCase(),
+      style: pw.TextStyle(
+        fontSize: 9.2,
+        fontWeight: pw.FontWeight.bold,
+        color: fg,
+      ),
+    ),
+  );
 }
 
 pw.Widget _infoRow(String label, String value, {bool boldValue = false}) {

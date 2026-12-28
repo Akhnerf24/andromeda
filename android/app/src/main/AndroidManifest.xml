@@ -15,7 +15,7 @@
         <package android:name="com.whatsapp.w4b" />
     </queries>
     <application
-        android:label="andromeda_v1"
+        android:label="andromeda"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

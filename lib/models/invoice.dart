@@ -12,6 +12,26 @@ class InvoiceDefaults {
   static const List<String> units = ['Botol', 'Galon', 'Pail', 'Drum'];
 }
 
+enum InvoiceStatus {
+  unpaid('unpaid', 'Belum Lunas'),
+  partial('partial', 'Sebagian'),
+  paid('paid', 'Lunas'),
+  cancelled('cancelled', 'Dibatalkan');
+
+  const InvoiceStatus(this.dbValue, this.label);
+
+  final String dbValue;
+  final String label;
+
+  static InvoiceStatus fromDbValue(String? raw) {
+    final normalized = (raw ?? '').trim().toLowerCase();
+    for (final value in InvoiceStatus.values) {
+      if (value.dbValue == normalized) return value;
+    }
+    return InvoiceStatus.unpaid;
+  }
+}
+
 class InvoiceDiscount {
   const InvoiceDiscount({
     required this.percent,
@@ -124,9 +144,12 @@ class Invoice {
     required this.customerName,
     this.customerAddress = '',
     this.customerPhone = '',
+    this.customerBankAccount = '',
     required this.shipDate,
     this.dueDate,
     this.notes = 'Cash',
+    this.paymentStatus = InvoiceStatus.unpaid,
+    this.paidAt,
     this.city = InvoiceDefaults.city,
     this.marketingName = InvoiceDefaults.marketingLabel,
     this.customerSignerName = InvoiceDefaults.customerLabel,
@@ -150,9 +173,12 @@ class Invoice {
   final String customerName;
   final String customerAddress;
   final String customerPhone;
+  final String customerBankAccount;
   final DateTime shipDate;
   final DateTime? dueDate;
   final String notes;
+  final InvoiceStatus paymentStatus;
+  final DateTime? paidAt;
   final String city;
   final String marketingName;
   final String customerSignerName;
@@ -170,6 +196,25 @@ class Invoice {
   bool get isCash => dueDate == null;
 
   bool get hasDiscount => discountPercent > 0 && discountAmount > 0;
+
+  /// Status otomatis "Jatuh Tempo" jika belum lunas/sebagian dan melewati `dueDate`.
+  bool get isOverdue {
+    if (dueDate == null) return false;
+    if (paymentStatus != InvoiceStatus.unpaid &&
+        paymentStatus != InvoiceStatus.partial) {
+      return false;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(dueDate!.year, dueDate!.month, dueDate!.day);
+    return due.isBefore(today);
+  }
+
+  String get displayStatusLabel =>
+      isOverdue ? 'Jatuh Tempo' : paymentStatus.label;
+
+  String get formattedPaidAt =>
+      paidAt != null ? formatTanggalIndonesia(paidAt!) : '-';
 
   int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
 
@@ -325,10 +370,14 @@ class Invoice {
     String? customerName,
     String? customerAddress,
     String? customerPhone,
+    String? customerBankAccount,
     DateTime? shipDate,
     DateTime? dueDate,
     bool clearDueDate = false,
     String? notes,
+    InvoiceStatus? paymentStatus,
+    DateTime? paidAt,
+    bool clearPaidAt = false,
     String? city,
     String? marketingName,
     String? customerSignerName,
@@ -356,9 +405,12 @@ class Invoice {
       customerName: customerName ?? this.customerName,
       customerAddress: customerAddress ?? this.customerAddress,
       customerPhone: customerPhone ?? this.customerPhone,
+      customerBankAccount: customerBankAccount ?? this.customerBankAccount,
       shipDate: shipDate ?? this.shipDate,
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
       notes: notes ?? this.notes,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
       city: city ?? this.city,
       marketingName: marketingName ?? this.marketingName,
       customerSignerName: customerSignerName ?? this.customerSignerName,
@@ -390,9 +442,12 @@ class Invoice {
       'customer_name': customerName,
       'customer_address': customerAddress,
       'customer_phone': customerPhone,
+      'customer_bank_account': customerBankAccount,
       'ship_date': formatIsoDate(shipDate),
       'due_date': dueDate != null ? formatIsoDate(dueDate!) : null,
       'notes': notes,
+      'payment_status': paymentStatus.dbValue,
+      'paid_at': paidAt?.toUtc().toIso8601String(),
       'city': city,
       'marketing_name': marketingName,
       'customer_signer_name': customerSignerName,
@@ -427,9 +482,13 @@ class Invoice {
       customerName: map['customer_name'] as String? ?? '',
       customerAddress: map['customer_address'] as String? ?? '',
       customerPhone: map['customer_phone'] as String? ?? '',
+      customerBankAccount: map['customer_bank_account'] as String? ?? '',
       shipDate: parsedShipDate,
       dueDate: parsedDueDate,
       notes: map['notes'] as String? ?? 'Cash',
+      paymentStatus:
+          InvoiceStatus.fromDbValue(map['payment_status'] as String?),
+      paidAt: DateTime.tryParse(map['paid_at']?.toString() ?? ''),
       city: map['city'] as String? ?? InvoiceDefaults.city,
       marketingName:
           map['marketing_name'] as String? ?? InvoiceDefaults.marketingLabel,
@@ -454,9 +513,11 @@ class Invoice {
       ..writeln('Pelanggan     : $customerName')
       ..writeln('Alamat        : ${customerAddress.isEmpty ? '-' : customerAddress}')
       ..writeln('HP            : ${customerPhone.isEmpty ? '-' : customerPhone}')
+      ..writeln('No. Rekening  : ${customerBankAccount.isEmpty ? '-' : customerBankAccount}')
       ..writeln('Tanggal Kirim : $formattedShipDate')
       ..writeln('Jatuh Tempo   : ${dueDate != null ? formattedDueDate : 'Cash'}')
       ..writeln('Keterangan    : ${notes.isEmpty ? '-' : notes}')
+      ..writeln('Status        : $displayStatusLabel')
       ..writeln('')
       ..writeln('Daftar Barang:');
 
